@@ -1,0 +1,431 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>CardSnap — Digital Card Wallet</title>
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <header class="app-header">
+      <div class="brand">
+        <span class="brand-mark" aria-hidden="true">CS</span>
+        <div>
+          <h1>CardSnap</h1>
+          <p class="tagline">Private on-device card wallet</p>
+        </div>
+      </div>
+      <span class="privacy-pill">On-device</span>
+    </header>
+
+    <main class="main-content">
+      <!-- Plain-language status / error banner -->
+      <div id="alert-banner" class="alert-banner hidden" role="alert">
+        <div class="alert-text" id="alert-text"></div>
+        <button type="button" class="alert-close" id="alert-close" aria-label="Dismiss message">✕</button>
+      </div>
+
+      <!-- VIEW 1: HOME / SCAN -->
+      <section id="view-scan" class="view active" aria-label="Scan a card">
+        <div id="home-hero" class="wallet-panel hero-panel">
+          <div class="lang-block">
+            <span class="field-label">Card language</span>
+            <div class="lang-pills" role="radiogroup" aria-label="Card language">
+              <button type="button" class="lang-pill active" data-lang="eng" role="radio" aria-checked="true">English</button>
+              <button type="button" class="lang-pill" data-lang="eng+guj" role="radio" aria-checked="false">English + ગુજરાતી</button>
+              <button type="button" class="lang-pill" data-lang="eng+hin" role="radio" aria-checked="false">English + हिन्दी</button>
+            </div>
+          </div>
+
+          <label class="btn btn-saffron btn-hero file-btn">
+            <span class="hero-icon" aria-hidden="true">📷</span>
+            <span>Scan a card</span>
+            <input type="file" id="camera-input" accept="image/*" capture="environment" hidden />
+          </label>
+
+          <div class="secondary-actions">
+            <label class="btn btn-secondary file-btn">
+              <span>Upload</span>
+              <input type="file" id="upload-input" accept="image/*" hidden />
+            </label>
+            <button type="button" id="btn-sample-toggle" class="btn btn-secondary">
+              Try a sample
+            </button>
+          </div>
+
+          <div id="sample-picker" class="sample-picker hidden">
+            <p class="hint-text">Pick a sample card to test:</p>
+            <div class="sample-btns">
+              <button type="button" class="btn btn-sm btn-outline" data-sample="eng">English</button>
+              <button type="button" class="btn btn-sm btn-outline" data-sample="guj">ગુજરાતી</button>
+              <button type="button" class="btn btn-sm btn-outline" data-sample="hin">हिन्दी</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Photo Prep & Scanning Overlay -->
+        <div id="editor-panel" class="wallet-panel hidden">
+          <div class="panel-header">
+            <h2 id="editor-heading">Check photo</h2>
+            <button type="button" id="btn-full-photo" class="btn btn-sm btn-outline">Use full photo</button>
+          </div>
+          <p id="editor-hint" class="hint-text">Drag corners to crop if needed, or tap Read card.</p>
+
+          <div class="canvas-wrap" id="canvas-wrap">
+            <canvas id="preview-canvas"></canvas>
+            <div id="scan-overlay" class="scan-overlay hidden" aria-hidden="true">
+              <div class="scan-line"></div>
+            </div>
+          </div>
+
+          <div id="editor-controls">
+            <div class="editor-tools">
+              <button type="button" id="btn-rotate" class="btn btn-secondary">↻ Rotate 90°</button>
+              <button type="button" id="btn-contrast" class="btn btn-secondary" aria-pressed="true">◐ Contrast: ON</button>
+            </div>
+            <div class="editor-submit-row">
+              <button type="button" id="btn-back-home" class="btn btn-outline">Back</button>
+              <button type="button" id="btn-scan" class="btn btn-saffron">Read card</button>
+            </div>
+          </div>
+
+          <!-- While reading: real OCR progress + Cancel -->
+          <div id="progress-panel" class="progress-panel hidden" aria-live="polite">
+            <div class="progress-header">
+              <span id="progress-status">Starting…</span>
+              <span id="progress-pct">0%</span>
+            </div>
+            <div class="progress-track">
+              <div id="progress-fill" class="progress-fill" style="width: 0%"></div>
+            </div>
+            <button type="button" id="btn-cancel-scan" class="btn btn-outline btn-block cancel-btn">
+              Cancel
+            </button>
+          </div>
+        </div>
+      </section>
+
+      <!-- VIEW 2: RESULT (DIGITAL CONTACT CARD) -->
+      <section id="view-result" class="view" aria-label="Scanned contact card">
+        <div id="result-summary" class="result-summary hidden" role="status"></div>
+
+        <div id="wallet-toast" class="wallet-toast hidden" role="status" aria-live="polite">
+          <svg class="toast-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg>
+          <span>Added to wallet</span>
+        </div>
+
+        <div class="result-layout">
+          <!-- Wide-screen side-by-side photo comparison -->
+          <aside id="result-photo-panel" class="result-photo-panel hidden">
+            <p class="photo-compare-label">Scanned card photo</p>
+            <canvas id="result-photo-canvas"></canvas>
+          </aside>
+
+          <div class="result-main-col">
+            <!-- Ink-blue Digital Card Hero -->
+            <div class="digital-card-wrap">
+              <div id="digital-card" class="hero-digital-card">
+                <div class="hero-card-accent"></div>
+                <div class="hero-card-top">
+                  <div class="avatar-circle" id="hero-avatar" aria-hidden="true">CS</div>
+                  <button type="button" id="btn-retake" class="btn-retake-pill">Retake</button>
+                </div>
+                <div class="hero-card-identity">
+                  <h2 id="hero-name" class="hero-name">Unnamed Contact</h2>
+                  <p id="hero-title" class="hero-title"></p>
+                  <p id="hero-company" class="hero-company"></p>
+                </div>
+              </div>
+            </div>
+
+            <!-- Four round icon buttons with labels -->
+            <div class="round-actions-row">
+              <button type="button" id="act-call" class="round-action-item disabled" aria-disabled="true">
+                <span class="round-circle">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72c.127.96.361 1.903.7 2.81a2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45c.907.339 1.85.573 2.81.7A2 2 0 0 1 22 16.92z"/></svg>
+                </span>
+                <span class="round-label">Call</span>
+              </button>
+
+              <button type="button" id="act-whatsapp" class="round-action-item disabled" aria-disabled="true">
+                <span class="round-circle">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"/></svg>
+                </span>
+                <span class="round-label">WhatsApp</span>
+              </button>
+
+              <button type="button" id="act-email" class="round-action-item disabled" aria-disabled="true">
+                <span class="round-circle">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="4" width="20" height="16" rx="2"/><path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7"/></svg>
+                </span>
+                <span class="round-label">Email</span>
+              </button>
+
+              <button type="button" id="btn-save-wallet" class="round-action-item round-action-saffron">
+                <span class="round-circle">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><polyline points="17 21 17 13 7 13 7 21"/><polyline points="7 3 7 8 15 8"/></svg>
+                </span>
+                <span class="round-label">Save</span>
+              </button>
+            </div>
+
+            <!-- Compact Detail Rows -->
+            <form id="contact-form" class="details-card" novalidate>
+              <input type="hidden" id="field-id" />
+              <div id="detail-rows" class="detail-rows">
+                <div class="detail-row" data-key="name">
+                  <span class="row-icon" aria-hidden="true">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
+                  </span>
+                  <div class="row-content">
+                    <span class="row-value" id="val-name"></span>
+                    <input type="text" id="field-name" class="row-input hidden" placeholder="Full name" autocomplete="name" aria-label="Name" />
+                  </div>
+                  <button type="button" class="row-edit-btn" aria-label="Edit name">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"/></svg>
+                  </button>
+                </div>
+
+                <div class="detail-row" data-key="title">
+                  <span class="row-icon" aria-hidden="true">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="7" width="20" height="14" rx="2"/><path d="M16 21V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16"/></svg>
+                  </span>
+                  <div class="row-content">
+                    <span class="row-value" id="val-title"></span>
+                    <input type="text" id="field-title" class="row-input hidden" placeholder="Job title" aria-label="Job title" />
+                  </div>
+                  <button type="button" class="row-edit-btn" aria-label="Edit job title">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"/></svg>
+                  </button>
+                </div>
+
+                <div class="detail-row" data-key="company">
+                  <span class="row-icon" aria-hidden="true">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 21h18"/><path d="M5 21V7l8-4v18"/><path d="M19 21V11l-6-4"/><path d="M9 9v.01"/><path d="M9 12v.01"/><path d="M9 15v.01"/><path d="M9 18v.01"/></svg>
+                  </span>
+                  <div class="row-content">
+                    <span class="row-value" id="val-company"></span>
+                    <input type="text" id="field-company" class="row-input hidden" placeholder="Company" aria-label="Company" />
+                  </div>
+                  <button type="button" class="row-edit-btn" aria-label="Edit company">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"/></svg>
+                  </button>
+                </div>
+
+                <div class="detail-row" data-key="phones">
+                  <span class="row-icon" aria-hidden="true">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72c.127.96.361 1.903.7 2.81a2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45c.907.339 1.85.573 2.81.7A2 2 0 0 1 22 16.92z"/></svg>
+                  </span>
+                  <div class="row-content">
+                    <span class="row-value" id="val-phones"></span>
+                    <input type="tel" id="field-phones" class="row-input hidden" placeholder="Phone number(s)" aria-label="Phone" />
+                  </div>
+                  <button type="button" class="row-edit-btn" aria-label="Edit phone">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"/></svg>
+                  </button>
+                </div>
+
+                <div class="detail-row" data-key="email">
+                  <span class="row-icon" aria-hidden="true">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="4" width="20" height="16" rx="2"/><path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7"/></svg>
+                  </span>
+                  <div class="row-content">
+                    <span class="row-value" id="val-email"></span>
+                    <input type="email" id="field-email" class="row-input hidden" placeholder="Email address" autocomplete="email" aria-label="Email" />
+                  </div>
+                  <button type="button" class="row-edit-btn" aria-label="Edit email">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"/></svg>
+                  </button>
+                </div>
+
+                <div class="detail-row" data-key="website">
+                  <span class="row-icon" aria-hidden="true">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="2" y1="12" x2="22" y2="12"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg>
+                  </span>
+                  <div class="row-content">
+                    <span class="row-value" id="val-website"></span>
+                    <input type="url" id="field-website" class="row-input hidden" placeholder="Website" aria-label="Website" />
+                  </div>
+                  <button type="button" class="row-edit-btn" aria-label="Edit website">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"/></svg>
+                  </button>
+                </div>
+
+                <div class="detail-row" data-key="address">
+                  <span class="row-icon" aria-hidden="true">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></svg>
+                  </span>
+                  <div class="row-content">
+                    <span class="row-value" id="val-address"></span>
+                    <textarea id="field-address" class="row-input hidden" rows="2" placeholder="Address" aria-label="Address"></textarea>
+                  </div>
+                  <button type="button" class="row-edit-btn" aria-label="Edit address">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"/></svg>
+                  </button>
+                </div>
+              </div>
+
+              <button type="button" id="btn-add-missing" class="btn-add-missing hidden">
+                + Add missing details
+              </button>
+            </form>
+
+            <button type="button" id="act-vcf" class="btn btn-outline btn-block">
+              Add to phone contacts (.vcf)
+            </button>
+
+            <!-- Raw OCR text hidden under "Fix details" -->
+            <div class="wallet-panel fix-details-panel">
+              <button type="button" id="btn-fix-details" class="fix-toggle" aria-expanded="false">
+                <span>Fix details</span>
+                <span class="fix-chevron" aria-hidden="true">▾</span>
+              </button>
+              <div id="fix-details-body" class="fix-details-body hidden">
+                <p class="hint-text">Tap any line below to move it into a field:</p>
+                <div id="raw-lines" class="raw-lines"></div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- VIEW 3: WALLET (SAVED CARDS STACK) -->
+      <section id="view-saved" class="view" aria-label="Saved card wallet">
+        <div class="wallet-search-wrap">
+          <input type="search" id="search-saved" class="search-input" placeholder="Search wallet by name, company, phone…" aria-label="Search saved cards" />
+        </div>
+        <div id="saved-list" class="wallet-stack">
+          <p class="empty-muted">Your wallet is empty. Scan a business card to add it here.</p>
+        </div>
+      </section>
+      <!-- VIEW 4: DATA PIPELINE -->
+      <section id="view-data" class="view" aria-label="Data quality and SQL">
+        <div class="wallet-panel">
+          <div class="panel-header">
+            <h2>Data Quality</h2>
+            <span class="privacy-pill">Schema v1</span>
+          </div>
+          <div class="stats-grid" id="data-stats">
+            <div class="stat-box">
+              <span class="stat-num" id="stat-total">0</span>
+              <span class="stat-label">Total cards</span>
+            </div>
+            <div class="stat-box">
+              <span class="stat-num" id="stat-dupes">0</span>
+              <span class="stat-label">Duplicates</span>
+            </div>
+            <div class="stat-box">
+              <span class="stat-num" id="stat-missing">0</span>
+              <span class="stat-label">Missing fields</span>
+            </div>
+            <div class="stat-box">
+              <span class="stat-num" id="stat-corrected">0</span>
+              <span class="stat-label">Corrected</span>
+            </div>
+          </div>
+          <div class="export-row">
+            <button type="button" id="btn-export-csv" class="btn btn-secondary">Export CSV</button>
+            <button type="button" id="btn-export-json" class="btn btn-secondary">Export JSON</button>
+          </div>
+        </div>
+
+        <div class="wallet-panel">
+          <div class="panel-header">
+            <h2>Duplicates</h2>
+          </div>
+          <div id="dupes-list" class="dupes-list">
+            <p class="empty-muted">No duplicate cards found.</p>
+          </div>
+        </div>
+
+        <div class="wallet-panel">
+          <div class="panel-header">
+            <h2>Field Validation</h2>
+          </div>
+          <div id="validation-list" class="validation-list">
+            <p class="empty-muted">Scan or save a card to inspect field status.</p>
+          </div>
+        </div>
+
+        <div class="wallet-panel">
+          <div class="panel-header">
+            <h2>SQL Query (DuckDB)</h2>
+            <span id="duckdb-status" class="privacy-pill">Not loaded</span>
+          </div>
+          <p class="hint-text">Runs locally in your browser over your saved cards table (<code>cards</code>).</p>
+          <div class="sql-examples">
+            <button type="button" class="btn btn-sm btn-outline sql-example-btn" data-sql="SELECT name, company, phones, phone_status, email_status FROM cards ORDER BY scanned_at DESC;">Status overview</button>
+            <button type="button" class="btn btn-sm btn-outline sql-example-btn" data-sql="SELECT name, phones, email, missing_count FROM cards WHERE phone_status != 'valid' OR email_status != 'valid';">Needs review</button>
+            <button type="button" class="btn btn-sm btn-outline sql-example-btn" data-sql="SELECT COALESCE(NULLIF(company, ''), '(No company)') AS company, COUNT(*) AS total FROM cards GROUP BY 1 ORDER BY total DESC;">By company</button>
+          </div>
+          <textarea id="sql-input" class="sql-input" rows="3" aria-label="SQL query">SELECT name, company, phones, phone_status, email_status FROM cards ORDER BY scanned_at DESC;</textarea>
+          <button type="button" id="btn-run-sql" class="btn btn-saffron btn-block">Run SQL</button>
+          <div id="sql-error" class="sql-error hidden">
+            <span id="sql-error-text"></span>
+            <button type="button" id="btn-retry-duckdb" class="btn btn-sm btn-outline hidden">Retry</button>
+          </div>
+          <div id="sql-results" class="sql-results"></div>
+        </div>
+      </section>
+    </main>
+
+    <!-- Bottom Thumb Navigation with Consistent SVG Icons -->
+    <nav class="bottom-nav bottom-nav-3" aria-label="Main navigation">
+      <button type="button" class="nav-btn active" data-view="scan" id="tab-scan">
+        <svg class="nav-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg>
+        <span>Scan</span>
+      </button>
+      <button type="button" class="nav-btn" data-view="saved" id="tab-saved">
+        <svg class="nav-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="5" width="20" height="14" rx="2"/><line x1="2" y1="10" x2="22" y2="10"/></svg>
+        <span>Wallet <span class="badge" id="saved-count">0</span></span>
+      </button>
+      <button type="button" class="nav-btn" data-view="data" id="tab-data">
+        <svg class="nav-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></svg>
+        <span>Data</span>
+      </button>
+    </nav>
+  </div>
+
+  <!-- Bottom sheet: tap raw line to assign -->
+  <div id="assign-sheet" class="sheet-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="assign-title">
+    <div class="sheet-panel">
+      <div class="sheet-header">
+        <h3 id="assign-title">Move line to field</h3>
+        <button type="button" id="assign-close" class="alert-close" aria-label="Close">✕</button>
+      </div>
+      <p id="assign-preview" class="assign-preview"></p>
+      <div class="assign-grid">
+        <button type="button" class="btn btn-secondary" data-target="field-name">Name</button>
+        <button type="button" class="btn btn-secondary" data-target="field-title">Job title</button>
+        <button type="button" class="btn btn-secondary" data-target="field-company">Company</button>
+        <button type="button" class="btn btn-secondary" data-target="field-phones">Phone</button>
+        <button type="button" class="btn btn-secondary" data-target="field-email">Email</button>
+        <button type="button" class="btn btn-secondary" data-target="field-website">Website</button>
+        <button type="button" class="btn btn-secondary btn-span-2" data-target="field-address">Address (append)</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Bottom sheet: pick phone number when multiple exist -->
+  <div id="phone-sheet" class="sheet-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="phone-sheet-title">
+    <div class="sheet-panel">
+      <div class="sheet-header">
+        <h3 id="phone-sheet-title">Choose a phone number</h3>
+        <button type="button" id="phone-sheet-close" class="alert-close" aria-label="Close">✕</button>
+      </div>
+      <div id="phone-sheet-list" class="phone-sheet-list"></div>
+    </div>
+  </div>
+
+  <!-- Fixed-version Tesseract.js from CDN -->
+  <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js" defer></script>
+  <script src="./js/image-tools.js" defer></script>
+  <script src="./js/samples.js" defer></script>
+  <script src="./js/ocr.js" defer></script>
+  <script src="./js/parser.js" defer></script>
+  <script src="./js/storage.js" defer></script>
+  <script src="./js/data-tab.js" defer></script>
+  <script src="./js/app.js" defer></script>
+</body>
+</html>
