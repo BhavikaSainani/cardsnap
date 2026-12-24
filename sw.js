@@ -1,4 +1,4 @@
-const CACHE_NAME = "cardsnap-shell-v2";
+const CACHE_NAME = "cardsnap-shell-v3";
 const SHELL_FILES = [
   "./",
   "./index.html",

@@ -119,12 +119,16 @@ window.CardSnap.ImageTools = (() => {
     const len = data.length / 4;
     const lum = new Uint8Array(len);
     const hist = new Uint32Array(256);
+    let lumSum = 0;
 
     for (let i = 0, p = 0; i < data.length; i += 4, p++) {
       const y = Math.round(0.299 * data[i] + 0.587 * data[i + 1] + 0.114 * data[i + 2]);
       lum[p] = y;
       hist[y]++;
+      lumSum += y;
     }
+
+    const invert = lumSum / len < 110;
 
     const lowTarget = len * 0.02;
     const highTarget = len * 0.98;
@@ -157,7 +161,8 @@ window.CardSnap.ImageTools = (() => {
       const curved = norm < 0.5
         ? 2 * norm * norm * 0.35 + norm * 0.65
         : (1 - 2 * (1 - norm) * (1 - norm)) * 0.35 + norm * 0.65;
-      const out = Math.round(curved * 255);
+      let out = Math.round(curved * 255);
+      if (invert) out = 255 - out;
       data[i] = out;
       data[i + 1] = out;
       data[i + 2] = out;

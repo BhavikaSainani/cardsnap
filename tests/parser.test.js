@@ -114,4 +114,25 @@ runTest(
   }
 );
 
+// 6. All-caps or '&' company header must not be mistaken for person's name
+runTest(
+  "Company header vs person name",
+  [
+    "\\ a",
+    "PATEL & SONS",
+    "Rohan Patel",
+    "Proprietor",
+    "9825011223",
+  ].join("\n"),
+  {
+    name: "Rohan Patel",
+    title: "Proprietor",
+    company: "PATEL & SONS",
+    phones: "+919825011223",
+    email: "",
+    website: "",
+    address: "",
+  }
+);
+
 console.log("All parser tests passed.");

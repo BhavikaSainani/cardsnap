@@ -90,16 +90,28 @@ window.CardSnap.Parser = (() => {
     return url;
   }
 
-  const COMPANY_RE = /\b(pvt\.?|ltd\.?|llp|inc\.?|corp\.?|analytics|systems|solutions|technologies|tech|enterprises?|industries|textiles|traders|associates|group|studio|services|agency|consultancy|labs|infotech|softtech|software|ventures|exports|imports|foods|pharma|builders)\b|પ્રા\.?\s*લિ\.?|પ્રાઇવેટ\s*લિમિટેડ|લિમિટેડ|લિ\.|એનાલિટિક્સ|સિસ્ટમ્સ|સોલ્યુશન્સ|ટેક્નોલોજીસ|ટેક્સટાઇલ્સ|એન્ટરપ્રાઇઝ|ઇન્ડસ્ટ્રીઝ|ટ્રેડર્સ|એસોસિએટ્સ|ગ્રુપ|સર્વિસિસ|प्राइवेट\s*लिमिटेड|प्रा\.?\s*लि\.?|लिमिटेड|एनालिटिक्स|सिस्टम्स|सॉल्यूशंस|टेक्नोलॉजीज|एंटरप्राइजेज|एन्टरप्राइजेज|इंडस्ट्रीज|टेक्सटाइल्स|ट्रेडर्स|एसोसिएट्स|ग्रुप|सर्विसेज|कंसल्टेंसी/i;
+  const COMPANY_RE = /\b(pvt\.?|ltd\.?|llp|inc\.?|corp\.?|co\.?|sons|bros\.?|brothers|analytics|systems|solutions|technologies|tech|enterprises?|industries|textiles|traders|associates|group|studio|services|agency|consultancy|consultants|labs|infotech|softtech|software|ventures|exports|imports|foods|pharma|medical|clinic|hospital|builders|developers|constructions|realty|properties|estates|jewellers|jewels|hardware|motors|auto|logistics|travels|tours|hotel|restaurant|cafe|bakery|mart|store|emporium|collection|fashion|boutique|creations?|graphics|prints|packaging|plastics|steels|metals|electronics|electricals|communications|digital|media|works|engg?\.?)\b|પ્રા\.?\s*લિ\.?|પ્રાઇવેટ\s*લિમિટેડ|લિમિટેડ|લિ\.|એનાલિટિક્સ|સિસ્ટમ્સ|સોલ્યુશન્સ|ટેક્નોલોજીસ|ટેક્સટાઇલ્સ|એન્ટરપ્રાઇઝ|ઇન્ડસ્ટ્રીઝ|ટ્રેડર્સ|એસોસિએટ્સ|ગ્રુપ|સર્વિસિસ|જ્વેલર્સ|ક્લિનિક|બ્રધર્સ|સન્સ|મોટર્સ|બિલ્ડર્સ|હાર્ડવેર|प्राइवेट\s*लिमिटेड|प्रा\.?\s*लि\.?|लिमिटेड|एनालिटिक्स|सिस्टम्स|सॉल्यूशंस|टेक्नोलॉजीज|एंटरप्राइजेज|एन्टरप्राइजेज|इंडस्ट्रीज|टेक्सटाइल्स|ट्रेडर्स|एसोसिएट्स|ग्रुप|सर्विसेज|कंसल्टेंसी|ज्वेलर्स|क्लिनिक|ब्रदर्स|संस|मोटर्स|बिल्डर्स|हार्डवेयर/i;
 
-  const TITLE_RE = /\b(analyst|scientist|manager|director|ceo|cto|cfo|coo|founder|co-founder|owner|partner|engineer|developer|designer|consultant|advisor|executive|head|lead|president|officer|architect|sales|marketing|specialist|coordinator|accountant|advocate)\b|એનાલિસ્ટ|વિશ્લેષક|મેનેજર|ડિરેક્ટર|એન્જિનિયર|સલાહકાર|સ્થાપક|અધિકારી|માલિક|ડિઝાઇનર|ડેવલપર|કન્સલ્ટન્ટ|નિષ્ણાત|પ્રમુખ|પાર્ટનર|विश्लेषक|प्रबंधक|निदेशक|इंजीनियर|सलाहकार|संस्थापक|अधिकारी|मैनेजर|डिजाइनर|डेवलपर|कंसल्टेंट|विशेषज्ञ|कार्यकारी|अध्यक्ष|मालिक|पार्टनर|लेखाकार/i;
+  const TITLE_RE = /\b(analyst|scientist|manager|director|ceo|cto|cfo|coo|founder|co-founder|owner|proprietor|partner|engineer|developer|designer|consultant|advisor|executive|head|lead|president|officer|architect|sales|marketing|specialist|coordinator|accountant|advocate|doctor|dr\.?)\b|એનાલિસ્ટ|વિશ્લેષક|મેનેજર|ડિરેક્ટર|એન્જિનિયર|સલાહકાર|સ્થાપક|અધિકારી|માલિક|પ્રોપ્રાઇટર|ડિઝાઇનર|ડેવલપર|કન્સલ્ટન્ટ|નિષ્ણાત|પ્રમુખ|પાર્ટનર|विश्लेषक|प्रबंधक|निदेशक|इंजीनियर|सलाहकार|संस्थापक|अधिकारी|मैनेजर|डिजाइनर|डेवलपर|कंसल्टेंट|विशेषज्ञ|कार्यकारी|अध्यक्ष|मालिक|प्रोप्राइटर|पार्टनर|लेखाकार/i;
 
-  const ADDRESS_RE = /\b(road|rd\.?|street|st\.?|nagar|society|tower|floor|complex|center|centre|sector|phase|plaza|marg|place|satellite|ahmedabad|surat|vadodara|rajkot|gandhinagar|mumbai|pune|nagpur|delhi|new delhi|bengaluru|bangalore|hyderabad|chennai|kolkata|jaipur|indore|bhopal|lucknow|chandigarh|gujarat|maharashtra|rajasthan|karnataka|tamil nadu|madhya pradesh|uttar pradesh|india)\b|રોડ|માર્ગ|નગર|સોસાયટી|અમદાવાદ|સુરત|વડોદરા|રાજકોટ|ગાંધીનગર|મુંબઈ|પુણે|નવી દિલ્હી|દિલ્હી|બેંગલુરુ|હૈદરાબાદ|ચેન્નઈ|કોલકાતા|જયપુર|ગુજરાત|મહારાષ્ટ્ર|રાજસ્થાન|ભારત|रोड|मार्ग|नगर|प्लेस|अहमदाबाद|सूरत|वडोदरा|राजकोट|गांधीनगर|मुंबई|पुणे|नई दिल्ली|दिल्ली|बेंगलुरु|बैंगलोर|हैदराबाद|चेन्नई|कोलकाता|जयपुर|इंदौर|भोपाल|लखनऊ|गुजरात|महाराष्ट्र|राजस्थान|कर्नाटक|भारत/i;
+  const ADDRESS_RE = /\b(road|rd\.?|street|st\.?|nagar|society|tower|floor|complex|center|centre|sector|phase|plaza|marg|place|satellite|shop|flat|plot|wing|bldg|building|opp\.?|opposite|near|nr\.?|behind|b\/h|above|circle|chowk|cross|lane|avenue|park|residency|apartments?|chambers|arcade|hub|mall|ahmedabad|surat|vadodara|rajkot|gandhinagar|mumbai|pune|nagpur|delhi|new delhi|bengaluru|bangalore|hyderabad|chennai|kolkata|jaipur|indore|bhopal|lucknow|chandigarh|gujarat|maharashtra|rajasthan|karnataka|tamil nadu|madhya pradesh|uttar pradesh|india)\b|રોડ|માર્ગ|નગર|સોસાયટી|સર્કલ|ચોક|દુકાન|ફ્લોર|અમદાવાદ|સુરત|વડોદરા|રાજકોટ|ગાંધીનગર|મુંબઈ|પુણે|નવી દિલ્હી|દિલ્હી|બેંગલુરુ|હૈદરાબાદ|ચેન્નઈ|કોલકાતા|જયપુર|ગુજરાત|મહારાષ્ટ્ર|રાજસ્થાન|ભારત|रोड|मार्ग|नगर|प्लेस|चौक|दुकान|मंजिल|अहमदाबाद|सूरत|वडोदरा|राजकोट|गांधीनगर|मुंबई|पुणे|नई दिल्ली|दिल्ली|बेंगलुरु|बैंगलोर|हैदराबाद|चेन्नई|कोलकाता|जयपुर|इंदौर|भोपाल|लखनऊ|गुजरात|महाराष्ट्र|राजस्थान|कर्नाटक|भारत/i;
 
   const LABEL_PREFIX_RE = /^(?:phone|ph\.?|mob\.?|mobile|mo\.?|m|tel\.?|call|email|e-mail|mail|web|website|url|address|add|ફોન|મોબાઇલ|ઇમેઇલ|વેબ|સરનામું|फोन|मोबाइल|ईमेल|वेब|पता)\s*[:\-–]?\s*/i;
 
   function countLetters(str) {
     return (String(str || "").match(/\p{L}/gu) || []).length;
+  }
+
+  function isLikelyNoise(str) {
+    const s = String(str || "").trim();
+    if (countLetters(s) < 2) return true;
+    if (/[\\|{}[\]<>~`=*^]/.test(s)) return true;
+    return false;
+  }
+
+  function isAllUpperLatin(str) {
+    const letters = (str.match(/[A-Za-z]/g) || []).join("");
+    return letters.length >= 4 && letters === letters.toUpperCase();
   }
 
   function parse(rawText) {
@@ -151,21 +163,28 @@ window.CardSnap.Parser = (() => {
       leftoverLines.push(line);
     }
 
-    // Pick name from leftover lines: require real letters and no digits
-    for (const line of leftoverLines) {
-      const cleaned = line.replace(LABEL_PREFIX_RE, "").trim();
-      const ascii = normalizeDigits(cleaned);
-      if (/\d/.test(ascii)) continue;
-      if (countLetters(cleaned) >= 2 && cleaned.length >= 3 && cleaned.length <= 48) {
-        name = cleaned;
-        break;
+    // Filter clean name/company candidates from leftover lines
+    const cleanLeftovers = leftoverLines
+      .map((l) => l.replace(LABEL_PREFIX_RE, "").trim())
+      .filter((l) => !isLikelyNoise(l) && !/\d/.test(normalizeDigits(l)) && l.length >= 3 && l.length <= 56);
+
+    // If company was missed and first leftover looks like an all-caps header or contains '&', prefer it as company
+    if (!company && cleanLeftovers.length >= 2) {
+      const first = cleanLeftovers[0];
+      const second = cleanLeftovers[1];
+      if ((isAllUpperLatin(first) && !isAllUpperLatin(second)) || /&/.test(first)) {
+        company = first;
+        name = second;
       }
     }
 
-    // If company was missed and there's another leftover line with real letters (never a job title)
-    if (!company && leftoverLines.length > 1) {
-      for (const line of leftoverLines) {
-        if (line !== name && !TITLE_RE.test(line) && countLetters(line) >= 2 && line.length >= 3) {
+    if (!name && cleanLeftovers.length > 0) {
+      name = cleanLeftovers[0];
+    }
+
+    if (!company && cleanLeftovers.length > 1) {
+      for (const line of cleanLeftovers) {
+        if (line !== name && !TITLE_RE.test(line)) {
           company = line;
           break;
         }
