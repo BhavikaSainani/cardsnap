@@ -31,12 +31,15 @@ window.CardSnap.Parser = (() => {
     if (digits.length === 10 && /^[6-9]/.test(digits)) {
       return `+91${digits}`;
     }
+    if (digits.length === 13 && digits.startsWith("910") && /^[6-9]/.test(digits.slice(3))) {
+      return `+91${digits.slice(3)}`;
+    }
     if (digits.length === 12 && digits.startsWith("91") && /^[6-9]/.test(digits.slice(2))) {
       return `+${digits}`;
     }
     if (digits.length === 11 && digits.startsWith("0")) {
-      // Indian STD landline (e.g. 079-26581234) vs 0-prefixed 10-digit mobile
-      if (/^0\d{2,4}[\s\-)]/.test(ascii.trim())) {
+      // Indian STD landline (e.g. 079-26581234, 079.2658.1234) vs 0-prefixed 10-digit mobile
+      if (/^0\d{2,4}[\s\-.)]/.test(ascii.trim())) {
         return digits;
       }
       if (/^[6-9]/.test(digits.slice(1))) {
@@ -52,8 +55,8 @@ window.CardSnap.Parser = (() => {
 
   function extractPhones(text) {
     const ascii = normalizeDigits(text);
-    // Match phone-like sequences including +91, spaces, hyphens, parentheses
-    const candidates = ascii.match(/(?:\+?\d[\d\s\-().]{8,16}\d)/g) || [];
+    // Match phone-like sequences including +91, spaces, hyphens, dots, parentheses
+    const candidates = ascii.match(/(?:\+?\d[\d\s\-().]{8,22}\d)/g) || [];
     const seen = new Set();
     const phones = [];
 
@@ -93,13 +96,17 @@ window.CardSnap.Parser = (() => {
 
   const ADDRESS_RE = /\b(road|rd\.?|street|st\.?|nagar|society|tower|floor|complex|center|centre|sector|phase|plaza|marg|place|satellite|ahmedabad|surat|vadodara|rajkot|gandhinagar|mumbai|pune|nagpur|delhi|new delhi|bengaluru|bangalore|hyderabad|chennai|kolkata|jaipur|indore|bhopal|lucknow|chandigarh|gujarat|maharashtra|rajasthan|karnataka|tamil nadu|madhya pradesh|uttar pradesh|india)\b|રોડ|માર્ગ|નગર|સોસાયટી|અમદાવાદ|સુરત|વડોદરા|રાજકોટ|ગાંધીનગર|મુંબઈ|પુણે|નવી દિલ્હી|દિલ્હી|બેંગલુરુ|હૈદરાબાદ|ચેન્નઈ|કોલકાતા|જયપુર|ગુજરાત|મહારાષ્ટ્ર|રાજસ્થાન|ભારત|रोड|मार्ग|नगर|प्लेस|अहमदाबाद|सूरत|वडोदरा|राजकोट|गांधीनगर|मुंबई|पुणे|नई दिल्ली|दिल्ली|बेंगलुरु|बैंगलोर|हैदराबाद|चेन्नई|कोलकाता|जयपुर|इंदौर|भोपाल|लखनऊ|गुजरात|महाराष्ट्र|राजस्थान|कर्नाटक|भारत/i;
 
-  const LABEL_PREFIX_RE = /^(?:phone|ph|mob|mobile|tel|call|email|e-mail|mail|web|website|url|address|add|ફોન|મોબાઇલ|ઇમેઇલ|વેબ|સરનામું|फोन|मोबाइल|ईमेल|वेब|पता)\s*[:\-–]?\s*/i;
+  const LABEL_PREFIX_RE = /^(?:phone|ph\.?|mob\.?|mobile|mo\.?|m|tel\.?|call|email|e-mail|mail|web|website|url|address|add|ફોન|મોબાઇલ|ઇમેઇલ|વેબ|સરનામું|फोन|मोबाइल|ईमेल|वेब|पता)\s*[:\-–]?\s*/i;
+
+  function countLetters(str) {
+    return (String(str || "").match(/\p{L}/gu) || []).length;
+  }
 
   function parse(rawText) {
     const lines = rawText
       .split(/\r?\n/)
       .map((l) => l.trim())
-      .filter((l) => l.length > 1);
+      .filter((l) => l.length > 1 && /[\p{L}\p{N}]/u.test(l));
 
     const email = extractEmail(rawText);
     const website = extractWebsite(rawText, email);
@@ -131,12 +138,12 @@ window.CardSnap.Parser = (() => {
         continue;
       }
 
-      if (!title && TITLE_RE.test(line)) {
+      if (!title && TITLE_RE.test(line) && countLetters(line) >= 2) {
         title = line;
         continue;
       }
 
-      if (!company && COMPANY_RE.test(line) && !TITLE_RE.test(line)) {
+      if (!company && COMPANY_RE.test(line) && !TITLE_RE.test(line) && countLetters(line) >= 2) {
         company = line;
         continue;
       }
@@ -144,21 +151,21 @@ window.CardSnap.Parser = (() => {
       leftoverLines.push(line);
     }
 
-    // Pick name from leftover lines: prefer 2-4 words without digits
+    // Pick name from leftover lines: require real letters and no digits
     for (const line of leftoverLines) {
       const cleaned = line.replace(LABEL_PREFIX_RE, "").trim();
       const ascii = normalizeDigits(cleaned);
       if (/\d/.test(ascii)) continue;
-      if (cleaned.length >= 3 && cleaned.length <= 48) {
+      if (countLetters(cleaned) >= 2 && cleaned.length >= 3 && cleaned.length <= 48) {
         name = cleaned;
         break;
       }
     }
 
-    // If company was missed and there's another leftover line (never use a job title as company)
+    // If company was missed and there's another leftover line with real letters (never a job title)
     if (!company && leftoverLines.length > 1) {
       for (const line of leftoverLines) {
-        if (line !== name && !TITLE_RE.test(line) && line.length >= 3) {
+        if (line !== name && !TITLE_RE.test(line) && countLetters(line) >= 2 && line.length >= 3) {
           company = line;
           break;
         }

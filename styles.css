@@ -1105,7 +1105,7 @@ textarea.row-input {
   bottom: 0;
   width: 100%;
   min-height: var(--nav-h);
-  padding-bottom: env(safe-area-inset-bottom, 0px);
+  padding: 0 46px env(safe-area-inset-bottom, 0px);
   background: var(--surface);
   border-top: 1px solid var(--border);
   display: grid;
@@ -1220,7 +1220,7 @@ textarea.row-input {
 }
 
 .bottom-nav-3 {
-  grid-template-columns: repeat(3, minmax(0, 174px));
+  grid-template-columns: repeat(3, minmax(0, 140px));
 }
 
 /* Data Tab */

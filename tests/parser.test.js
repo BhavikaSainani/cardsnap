@@ -70,4 +70,48 @@ runTest(
   }
 );
 
+// 4. Symbol-only noise lines (e.g. "\\", "---") must be ignored
+runTest(
+  "Symbol-only OCR noise ignored",
+  [
+    "\\\\",
+    "---",
+    "///",
+    "Kiran Patel",
+    "Operations Manager",
+    "Apex Traders",
+    "M: 98765-43210",
+    "kiran@apextraders.in",
+  ].join("\n"),
+  {
+    name: "Kiran Patel",
+    title: "Operations Manager",
+    company: "Apex Traders",
+    phones: "+919876543210",
+    email: "kiran@apextraders.in",
+    website: "",
+    address: "",
+  }
+);
+
+// 5. Phone formats: dots, spaces, dashes, Mo. label, Gujarati digits
+runTest(
+  "Phone formats with dots, Mo. label, and Gujarati digits",
+  [
+    "મેહુલ શાહ",
+    "Mo. ૯૮૨૫૦.૫૪૩૨૧",
+    "M: +91 (0) 98765 - 43210",
+    "Ph. 079.2658.1234",
+  ].join("\n"),
+  {
+    name: "મેહુલ શાહ",
+    title: "",
+    company: "",
+    phones: "+919825054321, +919876543210, 07926581234",
+    email: "",
+    website: "",
+    address: "",
+  }
+);
+
 console.log("All parser tests passed.");
