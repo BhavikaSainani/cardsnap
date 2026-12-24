@@ -3,7 +3,28 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#102542" />
+  <meta name="description" content="Scan English, Gujarati, and Hindi business cards on-device and save contacts to your private digital card wallet." />
+  <meta property="og:title" content="CardSnap — Digital Card Wallet" />
+  <meta property="og:description" content="Private, on-device business card scanner for English, Gujarati, and Hindi cards." />
+  <meta property="og:type" content="website" />
+  <meta property="og:image" content="./assets/icon.svg" />
+  <meta name="twitter:card" content="summary" />
   <title>CardSnap — Digital Card Wallet</title>
+  <script>
+    (function () {
+      try {
+        var saved = localStorage.getItem("cardsnap_theme_v1");
+        var theme = (saved === "light" || saved === "dark")
+          ? saved
+          : (window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
+        document.documentElement.setAttribute("data-theme", theme);
+      } catch (e) {}
+    })();
+  </script>
+  <link rel="icon" type="image/svg+xml" href="./assets/icon.svg" />
+  <link rel="apple-touch-icon" href="./assets/icon.svg" />
+  <link rel="manifest" href="./manifest.webmanifest" />
   <link rel="stylesheet" href="./styles.css" />
 </head>
 <body>
@@ -16,7 +37,16 @@
           <p class="tagline">Private on-device card wallet</p>
         </div>
       </div>
-      <span class="privacy-pill">On-device</span>
+      <div class="header-actions">
+        <span class="privacy-pill">On-device</span>
+        <button type="button" id="btn-theme" class="icon-header-btn" aria-label="Toggle dark mode" aria-pressed="false">
+          <svg class="icon-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="5"/><line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/><line x1="1" y1="12" x2="3" y2="12"/><line x1="21" y1="12" x2="23" y2="12"/><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"/><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"/></svg>
+          <svg class="icon-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
+        </button>
+        <button type="button" id="btn-about" class="icon-header-btn" aria-label="About and privacy">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/></svg>
+        </button>
+      </div>
     </header>
 
     <main class="main-content">
@@ -28,6 +58,18 @@
 
       <!-- VIEW 1: HOME / SCAN -->
       <section id="view-scan" class="view active" aria-label="Scan a card">
+        <div id="first-visit-guide" class="guide-card hidden" role="region" aria-label="Quick start guide">
+          <div class="guide-head">
+            <h2>How CardSnap works</h2>
+            <button type="button" id="btn-dismiss-guide" class="btn btn-sm btn-outline">Got it</button>
+          </div>
+          <div class="guide-steps">
+            <div class="guide-step"><strong>1. Scan</strong>Take a photo or upload a card.</div>
+            <div class="guide-step"><strong>2. Check</strong>Review and tap any detail to fix.</div>
+            <div class="guide-step"><strong>3. Save</strong>Keep it in your wallet or contacts.</div>
+          </div>
+        </div>
+
         <div id="home-hero" class="wallet-panel hero-panel">
           <div class="lang-block">
             <span class="field-label">Card language</span>
@@ -39,7 +81,7 @@
           </div>
 
           <label class="btn btn-saffron btn-hero file-btn">
-            <span class="hero-icon" aria-hidden="true">📷</span>
+            <svg class="hero-icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg>
             <span>Scan a card</span>
             <input type="file" id="camera-input" accept="image/*" capture="environment" hidden />
           </label>
@@ -173,6 +215,12 @@
             <!-- Compact Detail Rows -->
             <form id="contact-form" class="details-card" novalidate>
               <input type="hidden" id="field-id" />
+              <div id="english-toggle-row" class="english-toggle-row hidden">
+                <button type="button" id="btn-toggle-english" class="english-toggle-btn" aria-pressed="false">
+                  <span>Show in English letters</span>
+                  <span class="toggle-pill" aria-hidden="true">OFF</span>
+                </button>
+              </div>
               <div id="detail-rows" class="detail-rows">
                 <div class="detail-row" data-key="name">
                   <span class="row-icon" aria-hidden="true">
@@ -295,8 +343,13 @@
         <div class="wallet-search-wrap">
           <input type="search" id="search-saved" class="search-input" placeholder="Search wallet by name, company, phone…" aria-label="Search saved cards" />
         </div>
-        <div id="saved-list" class="wallet-stack">
-          <p class="empty-muted">Your wallet is empty. Scan a business card to add it here.</p>
+        <div id="undo-bar" class="undo-bar hidden" role="status" aria-live="polite">
+          <span>Card removed from wallet</span>
+          <button type="button" id="btn-undo-delete" class="btn-undo">Undo</button>
+        </div>
+        <div id="saved-list" class="wallet-stack"></div>
+        <div id="wallet-footer-actions" class="wallet-footer-actions hidden">
+          <button type="button" id="btn-delete-all" class="btn btn-sm btn-danger">Delete all data</button>
         </div>
       </section>
       <!-- VIEW 4: DATA PIPELINE -->
@@ -418,12 +471,65 @@
     </div>
   </div>
 
+  <!-- Bottom sheet: About & Privacy -->
+  <div id="about-sheet" class="sheet-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="about-title">
+    <div class="sheet-panel">
+      <div class="sheet-header">
+        <h3 id="about-title">About &amp; Privacy</h3>
+        <button type="button" id="about-close" class="alert-close" aria-label="Close">✕</button>
+      </div>
+      <p class="hint-text"><strong>What stays on your device:</strong></p>
+      <ul class="about-list">
+        <li>All card photos, cropped images, OCR text, and parsed contact fields.</li>
+        <li>Your saved wallet cards (stored in browser <code>localStorage</code>).</li>
+        <li>Exported <code>.vcf</code>, <code>.csv</code>, and <code>.json</code> files created directly in your browser.</li>
+      </ul>
+      <p class="hint-text"><strong>What is downloaded from a CDN:</strong></p>
+      <ul class="about-list">
+        <li><strong>Tesseract.js (v5.1.1)</strong> and your chosen language data (<code>eng</code>, <code>guj</code>, <code>hin</code>) from <code>cdn.jsdelivr.net</code> when scanning.</li>
+        <li><strong>DuckDB-WASM (v1.29.0)</strong> from <code>cdn.jsdelivr.net</code> only if you open the Data tab.</li>
+      </ul>
+      <p class="hint-text">No card photo or contact detail is ever uploaded to any server.</p>
+    </div>
+  </div>
+
+  <!-- Bottom sheet: Confirm Delete All -->
+  <div id="confirm-delete-sheet" class="sheet-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="confirm-delete-title">
+    <div class="sheet-panel">
+      <div class="sheet-header">
+        <h3 id="confirm-delete-title">Delete all saved cards?</h3>
+        <button type="button" id="confirm-delete-close" class="alert-close" aria-label="Close">✕</button>
+      </div>
+      <p class="hint-text">This permanently removes all cards from your wallet on this device. Export CSV or JSON first if you want a backup.</p>
+      <div class="secondary-actions">
+        <button type="button" id="btn-cancel-delete-all" class="btn btn-secondary">Cancel</button>
+        <button type="button" id="btn-confirm-delete-all" class="btn btn-danger">Delete all</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Bottom sheet: Choose vCard script -->
+  <div id="vcf-lang-sheet" class="sheet-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="vcf-lang-title">
+    <div class="sheet-panel">
+      <div class="sheet-header">
+        <h3 id="vcf-lang-title">Save to phone contacts</h3>
+        <button type="button" id="vcf-lang-close" class="alert-close" aria-label="Close">✕</button>
+      </div>
+      <p class="hint-text">Choose which version to save in your phone contacts (.vcf):</p>
+      <div class="secondary-actions">
+        <button type="button" id="btn-vcf-original" class="btn btn-secondary">Original</button>
+        <button type="button" id="btn-vcf-english" class="btn btn-saffron">English letters</button>
+      </div>
+    </div>
+  </div>
+
   <!-- Fixed-version Tesseract.js from CDN -->
   <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js" defer></script>
   <script src="./js/image-tools.js" defer></script>
   <script src="./js/samples.js" defer></script>
   <script src="./js/ocr.js" defer></script>
   <script src="./js/parser.js" defer></script>
+  <script src="./js/transliterate.js" defer></script>
   <script src="./js/storage.js" defer></script>
   <script src="./js/data-tab.js" defer></script>
   <script src="./js/app.js" defer></script>

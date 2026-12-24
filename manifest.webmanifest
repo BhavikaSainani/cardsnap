@@ -1,0 +1,18 @@
+{
+  "name": "CardSnap — Business Card Wallet",
+  "short_name": "CardSnap",
+  "description": "Scan English, Gujarati, and Hindi business cards on-device and save them to your private card wallet.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#FAF7F2",
+  "theme_color": "#102542",
+  "icons": [
+    {
+      "src": "./assets/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

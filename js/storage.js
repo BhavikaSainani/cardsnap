@@ -82,6 +82,13 @@ window.CardSnap.Storage = (() => {
       website: (src.website || "").trim(),
       address: (src.address || "").trim(),
     };
+    const engSrc = item.english || {};
+    const english = {
+      name: (engSrc.name || "").trim(),
+      title: (engSrc.title || "").trim(),
+      company: (engSrc.company || "").trim(),
+      address: (engSrc.address || "").trim(),
+    };
     const correctedFields = Array.isArray(item.correctedFields) ? [...new Set(item.correctedFields)] : [];
     const validation = validateCard(cleaned);
     return {
@@ -92,6 +99,7 @@ window.CardSnap.Storage = (() => {
       updatedAt: item.updatedAt || new Date().toISOString(),
       rawText: item.rawText || "",
       cleaned,
+      english,
       correctedFields,
       validation,
       ...cleaned,
@@ -128,6 +136,14 @@ window.CardSnap.Storage = (() => {
       address: (card.address || "").trim(),
     };
 
+    const engSrc = card.english || (existing && existing.english) || {};
+    const english = {
+      name: (engSrc.name || "").trim(),
+      title: (engSrc.title || "").trim(),
+      company: (engSrc.company || "").trim(),
+      address: (engSrc.address || "").trim(),
+    };
+
     const correctedFields = Array.isArray(card.correctedFields)
       ? [...new Set(card.correctedFields)]
       : (existing ? existing.correctedFields : []);
@@ -140,6 +156,7 @@ window.CardSnap.Storage = (() => {
       updatedAt: now,
       rawText: card.rawText !== undefined ? card.rawText : (existing ? existing.rawText : ""),
       cleaned,
+      english,
       correctedFields,
     });
 
@@ -158,16 +175,33 @@ window.CardSnap.Storage = (() => {
     writeAll(list);
   }
 
+  function restore(card) {
+    if (!card || !card.id) return;
+    const list = getAll();
+    if (!list.some((item) => item.id === card.id)) {
+      list.unshift(normalizeRecord(card));
+      writeAll(list);
+    }
+  }
+
+  function clearAll() {
+    localStorage.removeItem(STORAGE_KEY);
+  }
+
   function search(query) {
     const q = (query || "").trim().toLowerCase();
     const list = getAll();
     if (!q) return list;
-    return list.filter((c) =>
-      [c.name, c.title, c.company, c.phones, c.email, c.address]
+    return list.filter((c) => {
+      const eng = c.english || {};
+      return [
+        c.name, c.title, c.company, c.phones, c.email, c.address,
+        eng.name, eng.title, eng.company, eng.address,
+      ]
         .join(" ")
         .toLowerCase()
-        .includes(q)
-    );
+        .includes(q);
+    });
   }
 
   function getPrimaryPhone(phonesStr) {
@@ -191,6 +225,19 @@ window.CardSnap.Storage = (() => {
         return norm || window.CardSnap.Parser.normalizeDigits(raw).replace(/[^\d+]/g, "");
       })
       .filter((p) => p.length >= 6);
+  }
+
+  function formatPhoneDisplay(phonesStr) {
+    if (!phonesStr) return "";
+    return phonesStr
+      .split(",")
+      .map((s) => s.trim())
+      .filter(Boolean)
+      .map((p) => {
+        const m = p.match(/^\+91([6-9]\d{9})$/);
+        return m ? `+91 ${m[1].slice(0, 5)} ${m[1].slice(5)}` : p;
+      })
+      .join(", ");
   }
 
   function getCallUrlForNumber(num) {
@@ -229,8 +276,14 @@ window.CardSnap.Storage = (() => {
       .replace(/,/g, "\\,");
   }
 
-  function buildVCard(card) {
-    const fn = card.name || card.company || "New Contact";
+  function buildVCard(card, useEnglish = false) {
+    const eng = card.english || {};
+    const name = useEnglish ? (eng.name || card.name) : card.name;
+    const company = useEnglish ? (eng.company || card.company) : card.company;
+    const title = useEnglish ? (eng.title || card.title) : card.title;
+    const address = useEnglish ? (eng.address || card.address) : card.address;
+
+    const fn = name || company || "New Contact";
     const lines = [
       "BEGIN:VCARD",
       "VERSION:3.0",
@@ -238,8 +291,8 @@ window.CardSnap.Storage = (() => {
       `N;CHARSET=UTF-8:;${escapeVCard(fn)};;;`,
     ];
 
-    if (card.company) lines.push(`ORG;CHARSET=UTF-8:${escapeVCard(card.company)}`);
-    if (card.title) lines.push(`TITLE;CHARSET=UTF-8:${escapeVCard(card.title)}`);
+    if (company) lines.push(`ORG;CHARSET=UTF-8:${escapeVCard(company)}`);
+    if (title) lines.push(`TITLE;CHARSET=UTF-8:${escapeVCard(title)}`);
 
     if (card.phones) {
       const list = card.phones.split(",").map((s) => s.trim()).filter(Boolean);
@@ -251,18 +304,20 @@ window.CardSnap.Storage = (() => {
 
     if (card.email) lines.push(`EMAIL;TYPE=INTERNET:${card.email.trim()}`);
     if (card.website) lines.push(`URL:${card.website.trim()}`);
-    if (card.address) lines.push(`ADR;TYPE=WORK;CHARSET=UTF-8:;;${escapeVCard(card.address)};;;;`);
+    if (address) lines.push(`ADR;TYPE=WORK;CHARSET=UTF-8:;;${escapeVCard(address)};;;;`);
 
     lines.push("END:VCARD");
     return lines.join("\r\n");
   }
 
-  function downloadVCard(card) {
-    const vcf = buildVCard(card);
+  function downloadVCard(card, useEnglish = false) {
+    const vcf = buildVCard(card, useEnglish);
     const blob = new Blob(["\uFEFF" + vcf], { type: "text/vcard;charset=utf-8" });
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
-    const safeName = (card.name || card.company || "contact")
+    const eng = card.english || {};
+    const baseName = useEnglish ? (eng.name || eng.company || card.name || card.company) : (card.name || card.company);
+    const safeName = (baseName || "contact")
       .trim()
       .replace(/[^\p{L}\p{N}_-]+/gu, "_")
       .slice(0, 40) || "contact";
@@ -329,12 +384,20 @@ window.CardSnap.Storage = (() => {
 
     const mergedCorrected = [...new Set([...(keep.correctedFields || []), ...(drop.correctedFields || [])])];
 
+    const mergedEnglish = {
+      name: (keep.english && keep.english.name) || (drop.english && drop.english.name) || "",
+      title: (keep.english && keep.english.title) || (drop.english && drop.english.title) || "",
+      company: (keep.english && keep.english.company) || (drop.english && drop.english.company) || "",
+      address: (keep.english && keep.english.address) || (drop.english && drop.english.address) || "",
+    };
+
     const updated = save({
       id: keep.id,
       accent: keep.accent,
       scannedAt: keep.scannedAt,
       rawText: mergedRaw,
       correctedFields: mergedCorrected,
+      english: mergedEnglish,
       ...mergedCleaned,
     });
     remove(drop.id);
@@ -429,6 +492,8 @@ window.CardSnap.Storage = (() => {
     getAll,
     save,
     remove,
+    restore,
+    clearAll,
     search,
     findDuplicates,
     mergeCards,
@@ -437,6 +502,7 @@ window.CardSnap.Storage = (() => {
     downloadCSV,
     downloadJSON,
     pickAccent,
+    formatPhoneDisplay,
     getPhoneList,
     getCallUrlForNumber,
     getWhatsAppUrlForNumber,

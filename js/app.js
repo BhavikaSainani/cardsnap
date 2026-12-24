@@ -1,6 +1,8 @@
 document.addEventListener("DOMContentLoaded", () => {
-  const { ImageTools, Samples, OCR, Parser, Storage, DataTab } = window.CardSnap;
+  const { ImageTools, Samples, OCR, Parser, Transliterate, Storage, DataTab } = window.CardSnap;
   const LANG_STORAGE_KEY = "cardsnap_lang_v1";
+  const GUIDE_SEEN_KEY = "cardsnap_guide_seen_v1";
+  const THEME_STORAGE_KEY = "cardsnap_theme_v1";
   const ALLOWED_LANGS = new Set(["eng", "eng+guj", "eng+hin"]);
 
   // Navigation & views
@@ -54,6 +56,12 @@ document.addEventListener("DOMContentLoaded", () => {
   const heroCompany = document.getElementById("hero-company");
   const btnRetake = document.getElementById("btn-retake");
   const btnAddMissing = document.getElementById("btn-add-missing");
+  const englishToggleRow = document.getElementById("english-toggle-row");
+  const btnToggleEnglish = document.getElementById("btn-toggle-english");
+  const vcfLangSheet = document.getElementById("vcf-lang-sheet");
+  const vcfLangClose = document.getElementById("vcf-lang-close");
+  const btnVcfOriginal = document.getElementById("btn-vcf-original");
+  const btnVcfEnglish = document.getElementById("btn-vcf-english");
   const detailRows = document.querySelectorAll(".detail-row");
   const fieldId = document.getElementById("field-id");
   const fieldName = document.getElementById("field-name");
@@ -87,6 +95,22 @@ document.addEventListener("DOMContentLoaded", () => {
   const phoneSheetList = document.getElementById("phone-sheet-list");
   const phoneSheetClose = document.getElementById("phone-sheet-close");
 
+  // First-visit guide, About & Delete-all/Undo
+  const firstVisitGuide = document.getElementById("first-visit-guide");
+  const btnDismissGuide = document.getElementById("btn-dismiss-guide");
+  const btnTheme = document.getElementById("btn-theme");
+  const btnAbout = document.getElementById("btn-about");
+  const aboutSheet = document.getElementById("about-sheet");
+  const aboutClose = document.getElementById("about-close");
+  const undoBar = document.getElementById("undo-bar");
+  const btnUndoDelete = document.getElementById("btn-undo-delete");
+  const walletFooterActions = document.getElementById("wallet-footer-actions");
+  const btnDeleteAll = document.getElementById("btn-delete-all");
+  const confirmDeleteSheet = document.getElementById("confirm-delete-sheet");
+  const confirmDeleteClose = document.getElementById("confirm-delete-close");
+  const btnCancelDeleteAll = document.getElementById("btn-cancel-delete-all");
+  const btnConfirmDeleteAll = document.getElementById("btn-confirm-delete-all");
+
   // Wallet
   const searchSaved = document.getElementById("search-saved");
   const savedListEl = document.getElementById("saved-list");
@@ -101,11 +125,120 @@ document.addEventListener("DOMContentLoaded", () => {
   let expandedCardId = null;
   let showMissingFields = false;
   let saveToastTimer = null;
+  let lastDeletedCard = null;
+  let undoTimer = null;
+  let showEnglishLetters = false;
+  let originalFields = { name: "", title: "", company: "", address: "" };
+  let englishFields = { name: "", title: "", company: "", address: "" };
+  let pendingVcfCard = null;
 
   ImageTools.init(previewCanvas);
   applyLangSelection(selectedLang);
+  initThemeToggle();
+  initFirstVisitGuide();
+  registerServiceWorker();
   renderSavedList();
   DataTab.init(() => renderSavedList(searchSaved.value));
+
+  function syncThemeUI(theme) {
+    document.documentElement.setAttribute("data-theme", theme);
+    btnTheme.setAttribute("aria-pressed", String(theme === "dark"));
+    btnTheme.setAttribute("aria-label", theme === "dark" ? "Switch to light mode" : "Switch to dark mode");
+    const metaTheme = document.querySelector('meta[name="theme-color"]');
+    if (metaTheme) {
+      metaTheme.setAttribute("content", theme === "dark" ? "#0E1624" : "#102542");
+    }
+  }
+
+  function initThemeToggle() {
+    const current = document.documentElement.getAttribute("data-theme") || "light";
+    syncThemeUI(current);
+
+    btnTheme.addEventListener("click", () => {
+      const next = document.documentElement.getAttribute("data-theme") === "dark" ? "light" : "dark";
+      syncThemeUI(next);
+      try {
+        localStorage.setItem(THEME_STORAGE_KEY, next);
+      } catch {
+        // ignore storage errors
+      }
+    });
+
+    if (window.matchMedia) {
+      const mq = window.matchMedia("(prefers-color-scheme: dark)");
+      const onOsChange = (e) => {
+        try {
+          if (!localStorage.getItem(THEME_STORAGE_KEY)) {
+            syncThemeUI(e.matches ? "dark" : "light");
+          }
+        } catch {
+          syncThemeUI(e.matches ? "dark" : "light");
+        }
+      };
+      if (typeof mq.addEventListener === "function") {
+        mq.addEventListener("change", onOsChange);
+      }
+    }
+  }
+
+  function registerServiceWorker() {
+    if ("serviceWorker" in navigator && (location.protocol === "https:" || location.protocol === "http:")) {
+      navigator.serviceWorker.register("./sw.js").catch(() => {});
+    }
+  }
+
+  function initFirstVisitGuide() {
+    try {
+      if (!localStorage.getItem(GUIDE_SEEN_KEY)) {
+        firstVisitGuide.classList.remove("hidden");
+      }
+    } catch {
+      // ignore storage errors
+    }
+  }
+
+  btnDismissGuide.addEventListener("click", () => {
+    firstVisitGuide.classList.add("hidden");
+    try {
+      localStorage.setItem(GUIDE_SEEN_KEY, "1");
+    } catch {
+      // ignore
+    }
+  });
+
+  btnAbout.addEventListener("click", () => aboutSheet.classList.remove("hidden"));
+  aboutClose.addEventListener("click", () => aboutSheet.classList.add("hidden"));
+  aboutSheet.addEventListener("click", (e) => {
+    if (e.target === aboutSheet) aboutSheet.classList.add("hidden");
+  });
+
+  btnDeleteAll.addEventListener("click", () => confirmDeleteSheet.classList.remove("hidden"));
+  [confirmDeleteClose, btnCancelDeleteAll].forEach((b) =>
+    b.addEventListener("click", () => confirmDeleteSheet.classList.add("hidden"))
+  );
+  confirmDeleteSheet.addEventListener("click", (e) => {
+    if (e.target === confirmDeleteSheet) confirmDeleteSheet.classList.add("hidden");
+  });
+  btnConfirmDeleteAll.addEventListener("click", () => {
+    Storage.clearAll();
+    expandedCardId = null;
+    lastDeletedCard = null;
+    undoBar.classList.add("hidden");
+    confirmDeleteSheet.classList.add("hidden");
+    renderSavedList(searchSaved.value);
+    DataTab.render();
+    showAlert("All saved cards deleted from this device.", "success");
+  });
+
+  btnUndoDelete.addEventListener("click", () => {
+    if (!lastDeletedCard) return;
+    Storage.restore(lastDeletedCard);
+    expandedCardId = lastDeletedCard.id;
+    lastDeletedCard = null;
+    if (undoTimer) clearTimeout(undoTimer);
+    undoBar.classList.add("hidden");
+    renderSavedList(searchSaved.value);
+  });
 
   function loadSavedLang() {
     try {
@@ -345,7 +478,9 @@ document.addEventListener("DOMContentLoaded", () => {
       const valEl = getRowValueEl(key);
       const val = input.value.trim();
 
-      valEl.textContent = val || input.placeholder;
+      valEl.textContent = val
+        ? (key === "phones" ? Storage.formatPhoneDisplay(val) : val)
+        : input.placeholder;
       valEl.classList.toggle("is-empty", !val);
 
       const isUncertain =
@@ -420,20 +555,79 @@ document.addEventListener("DOMContentLoaded", () => {
     syncRowDisplays(null);
   });
 
+  const TRANSLIT_KEYS = ["name", "title", "company", "address"];
+
+  function hasAnyIndicFields() {
+    return TRANSLIT_KEYS.some((k) => Transliterate.hasIndic(originalFields[k]));
+  }
+
+  function updateEnglishToggleUI() {
+    const showRow = hasAnyIndicFields() || TRANSLIT_KEYS.some((k) => Boolean(englishFields[k]));
+    englishToggleRow.classList.toggle("hidden", !showRow);
+    btnToggleEnglish.setAttribute("aria-pressed", String(showEnglishLetters));
+    const pill = btnToggleEnglish.querySelector(".toggle-pill");
+    if (pill) pill.textContent = showEnglishLetters ? "ON" : "OFF";
+  }
+
+  function syncActiveFieldsToInputs() {
+    const src = showEnglishLetters ? englishFields : originalFields;
+    fieldName.value = src.name || "";
+    fieldTitle.value = src.title || "";
+    fieldCompany.value = src.company || "";
+    fieldAddress.value = src.address || "";
+  }
+
+  function captureInputsToActiveFields() {
+    const target = showEnglishLetters ? englishFields : originalFields;
+    target.name = fieldName.value;
+    target.title = fieldTitle.value;
+    target.company = fieldCompany.value;
+    target.address = fieldAddress.value;
+  }
+
+  btnToggleEnglish.addEventListener("click", () => {
+    captureInputsToActiveFields();
+    showEnglishLetters = !showEnglishLetters;
+    if (showEnglishLetters) {
+      for (const k of TRANSLIT_KEYS) {
+        if (!englishFields[k] && originalFields[k]) {
+          englishFields[k] = Transliterate.toLatin(originalFields[k]);
+        }
+      }
+    }
+    syncActiveFieldsToInputs();
+    updateEnglishToggleUI();
+    updateHeroCard();
+    syncRowDisplays(null);
+  });
+
   function populateForm(data, opts = {}) {
     fieldId.value = data.id || "";
     currentAccent = data.accent || "";
     currentScannedAt = data.scannedAt || new Date().toISOString();
     correctedFieldsSet = new Set(opts.isNewScan ? [] : (data.correctedFields || []));
     showMissingFields = false;
+    showEnglishLetters = false;
 
-    fieldName.value = data.name || "";
-    fieldTitle.value = data.title || "";
-    fieldCompany.value = data.company || "";
+    originalFields = {
+      name: data.name || "",
+      title: data.title || "",
+      company: data.company || "",
+      address: data.address || "",
+    };
+    const eng = data.english || {};
+    englishFields = {
+      name: eng.name || (Transliterate.hasIndic(originalFields.name) ? Transliterate.toLatin(originalFields.name) : ""),
+      title: eng.title || (Transliterate.hasIndic(originalFields.title) ? Transliterate.toLatin(originalFields.title) : ""),
+      company: eng.company || (Transliterate.hasIndic(originalFields.company) ? Transliterate.toLatin(originalFields.company) : ""),
+      address: eng.address || (Transliterate.hasIndic(originalFields.address) ? Transliterate.toLatin(originalFields.address) : ""),
+    };
+
+    syncActiveFieldsToInputs();
+    updateEnglishToggleUI();
     fieldPhones.value = data.phones || "";
     fieldEmail.value = data.email || "";
     fieldWebsite.value = data.website || "";
-    fieldAddress.value = data.address || "";
     currentRawText = data.rawText || "";
 
     // Reset any open inline editors
@@ -479,6 +673,17 @@ document.addEventListener("DOMContentLoaded", () => {
   ].forEach(([key, el]) => {
     el.addEventListener("input", () => {
       correctedFieldsSet.add(key);
+      if (TRANSLIT_KEYS.includes(key)) {
+        if (showEnglishLetters) {
+          englishFields[key] = el.value;
+        } else {
+          originalFields[key] = el.value;
+          if (Transliterate.hasIndic(el.value)) {
+            englishFields[key] = Transliterate.toLatin(el.value);
+          }
+          updateEnglishToggleUI();
+        }
+      }
       if (key === "name" || key === "title" || key === "company") {
         updateHeroCard();
       }
@@ -550,18 +755,24 @@ document.addEventListener("DOMContentLoaded", () => {
   });
 
   function getFormCard() {
+    captureInputsToActiveFields();
+    const eng = {};
+    for (const k of TRANSLIT_KEYS) {
+      eng[k] = englishFields[k] || (Transliterate.hasIndic(originalFields[k]) ? Transliterate.toLatin(originalFields[k]) : "");
+    }
     return {
       id: fieldId.value,
       accent: currentAccent,
       scannedAt: currentScannedAt || new Date().toISOString(),
       correctedFields: [...correctedFieldsSet],
-      name: fieldName.value,
-      title: fieldTitle.value,
-      company: fieldCompany.value,
+      name: originalFields.name,
+      title: originalFields.title,
+      company: originalFields.company,
       phones: fieldPhones.value,
       email: fieldEmail.value,
       website: fieldWebsite.value,
-      address: fieldAddress.value,
+      address: originalFields.address,
+      english: eng,
       rawText: currentRawText,
     };
   }
@@ -601,7 +812,7 @@ document.addEventListener("DOMContentLoaded", () => {
     for (const num of list) {
       const a = document.createElement("a");
       a.className = "btn btn-secondary btn-block";
-      a.textContent = num;
+      a.textContent = Storage.formatPhoneDisplay(num);
       a.href = mode === "call"
         ? Storage.getCallUrlForNumber(num)
         : Storage.getWhatsAppUrlForNumber(num);
@@ -649,9 +860,41 @@ document.addEventListener("DOMContentLoaded", () => {
     }, reduced ? 250 : 850);
   });
 
+  function requestVCardDownload(card) {
+    const eng = card.english || {};
+    const hasEnglishDiff = TRANSLIT_KEYS.some((k) => eng[k] && eng[k] !== card[k]);
+    if (!hasEnglishDiff) {
+      Storage.downloadVCard(card, false);
+      return;
+    }
+    pendingVcfCard = card;
+    vcfLangSheet.classList.remove("hidden");
+  }
+
+  vcfLangClose.addEventListener("click", () => {
+    vcfLangSheet.classList.add("hidden");
+    pendingVcfCard = null;
+  });
+  vcfLangSheet.addEventListener("click", (e) => {
+    if (e.target === vcfLangSheet) {
+      vcfLangSheet.classList.add("hidden");
+      pendingVcfCard = null;
+    }
+  });
+  btnVcfOriginal.addEventListener("click", () => {
+    if (pendingVcfCard) Storage.downloadVCard(pendingVcfCard, false);
+    vcfLangSheet.classList.add("hidden");
+    pendingVcfCard = null;
+  });
+  btnVcfEnglish.addEventListener("click", () => {
+    if (pendingVcfCard) Storage.downloadVCard(pendingVcfCard, true);
+    vcfLangSheet.classList.add("hidden");
+    pendingVcfCard = null;
+  });
+
   // Separate button to download .vcf
   actVcf.addEventListener("click", () => {
-    Storage.downloadVCard(getFormCard());
+    requestVCardDownload(getFormCard());
   });
 
   btnRetake.addEventListener("click", () => {
@@ -667,14 +910,41 @@ document.addEventListener("DOMContentLoaded", () => {
   function renderSavedList(query = "") {
     const all = Storage.getAll();
     savedCountEl.textContent = String(all.length);
+    walletFooterActions.classList.toggle("hidden", all.length === 0);
 
     const items = Storage.search(query);
     savedListEl.innerHTML = "";
 
     if (!items.length) {
-      savedListEl.innerHTML = all.length
-        ? '<p class="empty-muted">No cards match your search.</p>'
-        : '<p class="empty-muted">Your wallet is empty. Scan a business card to add it here.</p>';
+      const empty = document.createElement("div");
+      empty.className = "empty-state";
+      if (all.length) {
+        empty.innerHTML = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>`;
+        const p = document.createElement("p");
+        p.textContent = `No cards match "${query}".`;
+        empty.appendChild(p);
+        const clearBtn = document.createElement("button");
+        clearBtn.type = "button";
+        clearBtn.className = "btn btn-sm btn-outline";
+        clearBtn.textContent = "Clear search";
+        clearBtn.addEventListener("click", () => {
+          searchSaved.value = "";
+          renderSavedList("");
+        });
+        empty.appendChild(clearBtn);
+      } else {
+        empty.innerHTML = `
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="5" width="20" height="14" rx="2"/><line x1="2" y1="10" x2="22" y2="10"/></svg>
+          <p>Your wallet is empty. Scan a business card to save it here.</p>
+        `;
+        const goScan = document.createElement("button");
+        goScan.type = "button";
+        goScan.className = "btn btn-sm btn-saffron";
+        goScan.textContent = "Scan your first card";
+        goScan.addEventListener("click", () => switchView("scan"));
+        empty.appendChild(goScan);
+      }
+      savedListEl.appendChild(empty);
       return;
     }
 
@@ -697,7 +967,7 @@ document.addEventListener("DOMContentLoaded", () => {
       h3.textContent = card.name || card.company || "Unnamed Contact";
       info.appendChild(h3);
 
-      const sub = [card.title, card.company].filter(Boolean).join(" • ") || card.phones || card.email;
+      const sub = [card.title, card.company].filter(Boolean).join(" • ") || Storage.formatPhoneDisplay(card.phones) || card.email;
       if (sub) {
         const p = document.createElement("p");
         p.className = "wallet-card-sub";
@@ -723,7 +993,7 @@ document.addEventListener("DOMContentLoaded", () => {
       if (card.phones) {
         const p = document.createElement("p");
         p.className = "wallet-detail";
-        p.textContent = `📞 ${card.phones}`;
+        p.textContent = `📞 ${Storage.formatPhoneDisplay(card.phones)}`;
         body.appendChild(p);
       }
       if (card.email) {
@@ -769,7 +1039,7 @@ document.addEventListener("DOMContentLoaded", () => {
       vcfBtn.type = "button";
       vcfBtn.className = "btn btn-sm btn-secondary";
       vcfBtn.textContent = "Add to contacts";
-      vcfBtn.addEventListener("click", () => Storage.downloadVCard(card));
+      vcfBtn.addEventListener("click", () => requestVCardDownload(card));
       actions.appendChild(vcfBtn);
 
       const editBtn = document.createElement("button");
@@ -787,9 +1057,16 @@ document.addEventListener("DOMContentLoaded", () => {
       delBtn.className = "btn btn-sm btn-danger";
       delBtn.textContent = "Delete";
       delBtn.addEventListener("click", () => {
+        lastDeletedCard = card;
         Storage.remove(card.id);
         if (expandedCardId === card.id) expandedCardId = null;
         renderSavedList(searchSaved.value);
+        undoBar.classList.remove("hidden");
+        if (undoTimer) clearTimeout(undoTimer);
+        undoTimer = setTimeout(() => {
+          undoBar.classList.add("hidden");
+          lastDeletedCard = null;
+        }, 6000);
       });
       actions.appendChild(delBtn);
 

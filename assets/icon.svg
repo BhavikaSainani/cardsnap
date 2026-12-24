@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="CardSnap icon">
+  <rect width="512" height="512" rx="112" fill="#102542"/>
+  <rect x="64" y="128" width="384" height="256" rx="28" fill="#FAF7F2"/>
+  <rect x="64" y="128" width="384" height="36" rx="12" fill="#F48C06"/>
+  <circle cx="152" cy="264" r="44" fill="#F48C06"/>
+  <text x="152" y="278" text-anchor="middle" font-family="system-ui, -apple-system, sans-serif" font-size="38" font-weight="800" fill="#102542">CS</text>
+  <rect x="224" y="232" width="176" height="22" rx="11" fill="#102542"/>
+  <rect x="224" y="272" width="128" height="16" rx="8" fill="#4A5D75"/>
+</svg>
