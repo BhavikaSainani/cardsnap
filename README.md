@@ -2,6 +2,8 @@
 
 Scan English, Gujarati, and Hindi business cards and save contacts directly from your phone—100% on-device with no backend, login, or API keys.
 
+**Live App:** https://cardsnap.embarko.app
+
 ## Features
 - **Camera, Upload & Samples**: Take a photo, upload an image, or try built-in English, Gujarati, and Hindi sample cards.
 - **Photo Prep**: Automatic EXIF orientation fix, resizing for large photos, optional corner crop ("Use full photo"), 90° rotation, and contrast boost.
